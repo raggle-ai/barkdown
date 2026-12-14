@@ -25,11 +25,36 @@ source as `.md` or `.markdown`; `.mdx` is not supported.
 - Native video can use raw HTML such as:
 
   ```html
-  <video title="Demo" controls preload="metadata" playsinline src="demo.mp4"></video>
+  <video title="Demo" controls preload="metadata" playsinline src="/media/demo.mp4"></video>
   ```
 
   A poster or `<source>` and `<track>` are also supported. Playback starts when
-  expanded and stops when collapsed.
+  expanded and stops when collapsed. Always set `title`; it is the card label.
+  Audio has no player card: link it as `[clip.mp3](/media/clip.mp3)`.
+
+## Local media paths (read before embedding files)
+
+Media `src` and link paths resolve against the **served root**, not against the
+Markdown file. The page URL is always `/?path=...`, so a bare `demo.mp4` means
+`<served-root>/demo.mp4`, and `../media/demo.mp4` cannot climb out of the root.
+
+Scenario: Alice's note is `repo/notes/report.md` and her video is
+`repo/media/clip.mp4`.
+
+| She serves | `src` to write | Result |
+| --- | --- | --- |
+| `repo/notes/report.md` (root = `notes/`) | `../media/clip.mp4` | Broken: path outside the root |
+| `repo` | `/media/clip.mp4` | Plays |
+| `repo/media` | `clip.mp4` | Plays, but only in that preview |
+
+Rules:
+
+1. Serve the common parent of the note and its media.
+2. Write root-relative paths with a leading slash: `/media/clip.mp4`.
+3. Prefer this over `/@fs/<absolute path>`; that only works when the preview
+   app allows the folder and the link breaks on any other machine.
+4. Put long preview URLs behind link text, `[open the note](http://...)`; raw
+   URLs wrap badly in the rendered page.
 - Supported hosted-video URLs in a Markdown image without an explicit title:
   YouTube, Vimeo, Streamable, and Loom. The alt text becomes the card title.
 - Remote iframes use raw HTML with `src` and `title`. They load only when
@@ -97,6 +122,15 @@ curl -fsS --get --connect-timeout 3 --max-time 5 \
   --data-urlencode "path=<absolute-folder>" \
   "http://127.0.0.1:<port>/api/documents"
 ```
+
+Check each local media file through the server too:
+
+```bash
+curl -sI "http://127.0.0.1:<port>/media/clip.mp4" | grep -i content-type
+```
+
+It must say `video/mp4` (or `audio/mpeg`). A `200` with `text/html` is the app
+fallback page, which means the path is wrong and the player will stay blank.
 
 Confirm the API root and document list. HTTP checks do not prove visual
 rendering, so open the printed URL and check the relevant content, expansion,
